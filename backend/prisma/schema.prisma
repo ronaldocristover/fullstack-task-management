@@ -1,0 +1,157 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model Workspace {
+  id            String   @id
+  name          String   @db.VarChar(255)
+  description   String?  @db.Text
+  backgroundImage String? @map("background_image") @db.VarChar(500)
+  userId        String   @map("user_id")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+  columns       Column[]
+  tasks         Task[]
+  labels        Label[]
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("workspaces")
+}
+
+model Column {
+  id          String   @id
+  name        String
+  order       Int      @default(0)
+  workspaceId String   @map("workspace_id")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+  tasks       Task[]
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId])
+  @@map("columns")
+}
+
+model Task {
+  id            String    @id
+  title         String    @db.VarChar(500)
+  description   String?   @db.Text
+  columnId      String    @map("column_id")
+  workspaceId   String    @map("workspace_id")
+  order         Int       @default(0)
+  priority      String    @default("Medium") @db.VarChar(50)
+  tags          Json      @default("[]")
+  dueDate       DateTime? @map("due_date")
+  estimatedTime Int?      @map("estimated_time")
+  actualTime    Int       @default(0) @map("actual_time")
+  subtasks      Json      @default("[]")
+  notes         String?   @db.Text
+  color         String?   @db.VarChar(50)
+  archived      Boolean   @default(false)
+  archivedAt    DateTime? @map("archived_at")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+  column        Column    @relation(fields: [columnId], references: [id], onDelete: Cascade)
+  workspace     Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  labels        TaskLabel[]
+  attachments   Attachment[]
+  comments      Comment[]
+  assignments   TaskAssignment[]
+
+  @@index([columnId])
+  @@index([workspaceId])
+  @@index([archived])
+  @@index([columnId, order])
+  @@map("tasks")
+}
+
+model Label {
+  id          String     @id
+  name        String     @db.VarChar(100)
+  color       String     @db.VarChar(50)
+  workspaceId String?    @map("workspace_id")
+  createdAt   DateTime   @default(now()) @map("created_at")
+  updatedAt   DateTime   @updatedAt @map("updated_at")
+  workspace   Workspace? @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  tasks       TaskLabel[]
+
+  @@index([workspaceId])
+  @@map("labels")
+}
+
+model TaskLabel {
+  id      String @id @default(uuid())
+  taskId  String @map("task_id")
+  labelId String @map("label_id")
+  task    Task   @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  label   Label  @relation(fields: [labelId], references: [id], onDelete: Cascade)
+
+  @@unique([taskId, labelId])
+  @@index([taskId])
+  @@index([labelId])
+  @@map("task_labels")
+}
+
+model Attachment {
+  id        String   @id
+  taskId    String   @map("task_id")
+  filename  String   @db.VarChar(255)
+  filepath  String   @db.VarChar(500)
+  fileSize  Int      @map("file_size")
+  mimeType  String   @map("mime_type") @db.VarChar(100)
+  uploadedAt DateTime @default(now()) @map("uploaded_at")
+  task      Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@index([taskId])
+  @@map("attachments")
+}
+
+model Comment {
+  id        String   @id
+  taskId    String   @map("task_id")
+  authorName String  @map("author_name") @db.VarChar(255)
+  content   String   @db.Text
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+  task      Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@index([taskId])
+  @@map("comments")
+}
+
+model User {
+  id                  String   @id @default(cuid())
+  name                String   @db.VarChar(255)
+  email               String   @unique @db.VarChar(255)
+  password            String   @db.VarChar(255)
+  avatar              String?  @db.VarChar(500)
+  notificationsEnabled Boolean @default(true) @map("notifications_enabled")
+  createdAt           DateTime @default(now()) @map("created_at")
+  updatedAt           DateTime @updatedAt @map("updated_at")
+  workspaces          Workspace[]
+  assignments         TaskAssignment[]
+
+  @@map("users")
+}
+
+model TaskAssignment {
+  id     String @id @default(uuid())
+  taskId String @map("task_id")
+  userId String @map("user_id")
+  task   Task   @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([taskId, userId])
+  @@index([taskId])
+  @@index([userId])
+  @@map("task_assignments")
+}
